@@ -1,0 +1,25 @@
+{
+  "name": "श्री राधामाधव अष्टयाम एवं वाणी",
+  "short_name": "श्री राधामाधव अष्टयाम",
+  "description": "श्री राधामाधव अष्टयाम, उत्सव पदावली, रसिक आचार्य वाणी एवं आरती-स्तोत्र संग्रह — ॥ श्री राधिकावल्लभो विजयते ॥",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#FBF5E9",
+  "theme_color": "#0F3D5E",
+  "orientation": "portrait-primary",
+  "lang": "hi",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
