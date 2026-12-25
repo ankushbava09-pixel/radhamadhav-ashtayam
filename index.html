@@ -700,18 +700,18 @@
     // =========================================================================
     const DEFAULT_VANI_BOOKS = [
       {
-        id: "rm_vani_starter", num: "1",
-        title: "रसिक आचार्य वाणी संग्रह",
-        subtitle: "वृन्दावन के रसिक आचार्यों की प्रामाणिक वाणी (ग्रंथ जुड़ने हेतु तैयार)",
+        id: "hit_chaurasi", num: "1",
+        title: "श्रीहित चौरासी जी (एवं स्फुट वाणी)",
+        subtitle: "गोस्वामी श्रीहित हरिवंश महाप्रभु विरचित • 84 पद (14 राग), फलस्तुति एवं स्फुट वाणी",
+        hasTeeka: true,
+        sections: []
+      },
+      {
+        id: "kelimal", num: "2",
+        title: "श्रीकेलिमाल (एवं अष्टादश सिद्धान्त)",
+        subtitle: "आचार्य स्वामी श्रीहरिदासजी महाराज विरचित • 18 सिद्धान्त पद एवं 110 केलिमाल पद",
         hasTeeka: false,
-        sections: [
-          {
-            id: "rm_v_1", shortName: "आचार्य वाणी", title: "रसिक आचार्य वाणी संग्रह",
-            items: [
-              { id: "rm_v_i1", label: "सूचना", text: "॥ श्री राधिकावल्लभो विजयते ॥\n\nइस खंड में श्री हित हरिवंश महाप्रभु, श्री हरिराम व्यासजी, श्री ध्रुवदासजी, स्वामी श्री हरिदासजी आदि रसिक आचार्यों के ग्रंथ जोड़े जाएँगे।" }
-            ]
-          }
-        ]
+        sections: []
       }
     ];
 
@@ -738,11 +738,35 @@
     // =========================================================================
     // ON-DEMAND LAZY LOADER & PRIVATE VISITOR STATS
     // =========================================================================
-    const BOOK_SCRIPT_MAP = {};
+    const BOOK_SCRIPT_MAP = {
+      hit_chaurasi: ['hit_chaurasi.js'],
+      kelimal: ['kelimal.js']
+    };
     const _loadedScripts = new Set();
     const _pendingScripts = {};
     let _loadingBookId = null;
-    let _allScriptsLoaded = true;
+    let _allScriptsLoaded = false;
+
+    window.registerBookSections = function(bookId, sections, opts) {
+      const allLists = [ASHTAYAM_BOOKS, UTSAV_BOOKS, DEFAULT_VANI_BOOKS, AARTI_STOTRA_BOOKS];
+      for (const list of allLists) {
+        const b = list.find(x => x.id === bookId);
+        if (b) {
+          b.sections = sections;
+          if (opts && typeof opts.hasTeeka === 'boolean') b.hasTeeka = opts.hasTeeka;
+          return true;
+        }
+      }
+      return false;
+    };
+
+    async function ensureAllBooksLoaded() {
+      if (_allScriptsLoaded) return true;
+      const allSrcs = Object.values(BOOK_SCRIPT_MAP).flat();
+      if (allSrcs.length) await Promise.all(allSrcs.map(loadScriptFile));
+      _allScriptsLoaded = true;
+      return true;
+    }
 
     function loadScriptFile(src) {
       if (_loadedScripts.has(src)) return Promise.resolve(true);
@@ -1075,7 +1099,13 @@
     }
     function handleSearch(val) {
       clearTimeout(searchDebounceTimer);
-      searchDebounceTimer = setTimeout(() => { state.searchQuery = val; renderMain(); }, 180);
+      searchDebounceTimer = setTimeout(() => {
+        state.searchQuery = val;
+        if (val && val.trim() && !_allScriptsLoaded) {
+          ensureAllBooksLoaded().then(() => { if (state.searchQuery === val) renderMain(); });
+        }
+        renderMain();
+      }, 180);
     }
     function clearSearch() {
       clearTimeout(searchDebounceTimer); state.searchQuery = '';
@@ -1198,9 +1228,9 @@
     function updateDockBar() {
       const prevBtn = document.getElementById('btnPrevSection'), nextBtn = document.getElementById('btnNextSection'), labelEl = document.getElementById('currentSectionLabel');
       const book = getCurrentBook();
-      if (!book || !book.sections) {
+      if (!book || !book.sections || !book.sections.length) {
         const tabNames = { ashtayam: 'अष्टयाम ग्रंथ सूची', utsav: 'उत्सव ग्रंथ सूची', vani: 'आचार्य वाणी सूची', aarti: 'आरती एवं स्तोत्र संग्रह' };
-        labelEl.textContent = tabNames[state.activeTab] || 'ग्रंथ सूची'; prevBtn.disabled = true; nextBtn.disabled = true;
+        labelEl.textContent = book ? book.title : (tabNames[state.activeTab] || 'ग्रंथ सूची'); prevBtn.disabled = true; nextBtn.disabled = true;
       } else {
         const curSec = book.sections[state.sectionIdx] || book.sections[0];
         labelEl.textContent = curSec.shortName; prevBtn.disabled = state.sectionIdx <= 0; nextBtn.disabled = state.sectionIdx >= book.sections.length - 1;
@@ -1216,7 +1246,7 @@
     }
 
     function openQuickJumpModal() {
-      const book = getCurrentBook(); if (!book || !book.sections) return;
+      const book = getCurrentBook(); if (!book || !book.sections || !book.sections.length) return;
       const sec = book.sections[Math.min(state.sectionIdx, book.sections.length - 1)];
       document.getElementById('quickJumpBody').innerHTML = (sec.items || []).map(it => `
         <button onclick="jumpToPad('${it.id}')" class="w-full text-left px-3 py-2 rounded-xl border text-[13px] font-medium flex items-center justify-between gap-2" style="background: var(--bg-surface); border-color: var(--border-soft); color: var(--text-primary);">
@@ -1355,7 +1385,7 @@
     }
 
     function renderBookReader(book, showBackBtn) {
-      if (_loadingBookId === book.id && !isBookLoaded(book.id)) {
+      if ((_loadingBookId === book.id && !isBookLoaded(book.id)) || !book.sections || !book.sections.length) {
         return `
           <div class="pothi-banner p-5 mb-3 text-center">
             ${showBackBtn ? `<div class="flex justify-start mb-2"><button onclick="backToLibrary()" class="inline-flex items-center gap-1 text-[11.5px] font-bold px-2.5 py-1 rounded-full" style="background: var(--chip-bg); color: var(--chip-text);">← ग्रंथ सूची</button></div>` : ''}
@@ -1498,7 +1528,20 @@
       }
     }, { passive: true });
 
-    applyThemeAndFont(); updateNavButtons(); updateBookmarkBadge(); renderMain();
+    applyThemeAndFont(); updateNavButtons(); updateBookmarkBadge();
+    if (state.openBookId && !isBookLoaded(state.openBookId)) {
+      _loadingBookId = state.openBookId;
+      renderMain();
+      ensureBookLoaded(state.openBookId).then(() => {
+        if (_loadingBookId === state.openBookId) _loadingBookId = null;
+        renderMain();
+        if (savedSession && typeof savedSession.scrollTop === 'number') {
+          requestAnimationFrame(() => { mainScrollEl.scrollTop = savedSession.scrollTop; syncScrollUI(); });
+        }
+      });
+    } else {
+      renderMain();
+    }
     if (window.history && window.history.replaceState) {
       try { window.history.replaceState({ rmApp: true, kind: 'init', tab: state.activeTab, bookId: state.openBookId }, ''); } catch (e) {}
     }
